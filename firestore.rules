@@ -1,0 +1,406 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default-deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOwnerVerified(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOptionalDateKey(val) {
+      return val is string && (val.size() == 0 || isDateKey(val));
+    }
+
+    function isWeekKey(val) {
+      return val is string && val.size() == 8 && val.matches('^[0-9]{4}-W[0-9]{2}$');
+    }
+
+    function isSurahRef(val) {
+      return val is string && val.size() >= 3 && val.size() <= 12 && val.matches('^[0-9]{1,3}:[0-9]{1,3}$');
+    }
+
+    function isWeakWordKey(val) {
+      return val is string && val.size() >= 5 && val.size() <= 20 && val.matches('^[0-9]{1,3}:[0-9]{1,3}:[0-9]{1,3}$');
+    }
+
+    function isValidPinnedSurahs(listVal) {
+      return listVal is list
+        && listVal.size() <= 114
+        && (listVal.size() == 0 || (listVal[0] is int && listVal[0] >= 1 && listVal[0] <= 114));
+    }
+
+    function isValidCompletedLessons(listVal) {
+      return listVal is list
+        && listVal.size() <= 60
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 64));
+    }
+
+    // ---- Validation Blueprints (Anti-Update-Gap) ----
+    function isValidUserProgress(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.todayXp is int && data.todayXp >= 0 && data.todayXp <= 100000
+        && data.dailyXpGoal is int && data.dailyXpGoal >= 10 && data.dailyXpGoal <= 500
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 50000
+        && isOptionalDateKey(data.lastPracticeDate)
+        && data.todayCount is int && data.todayCount >= 0 && data.todayCount <= 10000
+        && isDateKey(data.todayDate)
+        && data.dailyGoal is int && data.dailyGoal >= 1 && data.dailyGoal <= 100
+        && data.totalReviews is int && data.totalReviews >= 0 && data.totalReviews <= 10000000
+        && isValidPinnedSurahs(data.pinnedSurahs)
+        && isValidCompletedLessons(data.completedLessonIds)
+        && (!('weeklyXp' in data) || (data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 1000000))
+        && (!('weekKey' in data) || isWeekKey(data.weekKey))
+        && (!('streakFreezes' in data) || (data.streakFreezes is int && data.streakFreezes >= 0 && data.streakFreezes <= 2))
+        && (!('lastFreezeDate' in data) || isOptionalDateKey(data.lastFreezeDate))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactUserProgressKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'xp', 'todayXp', 'dailyXpGoal', 'streakDays',
+          'lastPracticeDate', 'todayCount', 'todayDate', 'dailyGoal',
+          'totalReviews', 'pinnedSurahs', 'completedLessonIds',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'xp', 'todayXp', 'dailyXpGoal', 'streakDays',
+          'lastPracticeDate', 'todayCount', 'todayDate', 'dailyGoal',
+          'totalReviews', 'pinnedSurahs', 'completedLessonIds',
+          'weeklyXp', 'weekKey', 'streakFreezes', 'lastFreezeDate',
+          'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidReviewRecord(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isSurahRef(data.reference)
+        && data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114
+        && data.numberInSurah is int && data.numberInSurah >= 1 && data.numberInSurah <= 286
+        && data.surahEnglishName is string && data.surahEnglishName.size() >= 1 && data.surahEnglishName.size() <= 80
+        && data.intervalDays is number && data.intervalDays >= 0 && data.intervalDays <= 3650
+        && data.ease is number && data.ease >= 1.0 && data.ease <= 5.0
+        && data.repetitions is int && data.repetitions >= 0 && data.repetitions <= 100000
+        && data.nextDueAt is number && data.nextDueAt >= 0
+        && data.lastReviewedAt is number && data.lastReviewedAt >= 0
+        && data.lapses is int && data.lapses >= 0 && data.lapses <= 100000
+        && data.mastered is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactReviewKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'reference', 'surahNumber', 'numberInSurah',
+          'surahEnglishName', 'intervalDays', 'ease', 'repetitions',
+          'nextDueAt', 'lastReviewedAt', 'lapses', 'mastered',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'reference', 'surahNumber', 'numberInSurah',
+          'surahEnglishName', 'intervalDays', 'ease', 'repetitions',
+          'nextDueAt', 'lastReviewedAt', 'lapses', 'mastered',
+          'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidWeakWord(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isWeakWordKey(data.key)
+        && isSurahRef(data.reference)
+        && data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114
+        && data.ayahNumber is int && data.ayahNumber >= 1 && data.ayahNumber <= 286
+        && data.surahEnglishName is string && data.surahEnglishName.size() >= 1 && data.surahEnglishName.size() <= 80
+        && data.wordIndex is int && data.wordIndex >= 0 && data.wordIndex <= 500
+        && data.arabicWord is string && data.arabicWord.size() <= 120
+        && data.errorCount is int && data.errorCount >= 1 && data.errorCount <= 100000
+        && data.lastErrorType is string && data.lastErrorType.size() >= 1 && data.lastErrorType.size() <= 80
+        && data.lastSeenAt is number && data.lastSeenAt >= 0
+        && data.resolved is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactWeakWordKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'key', 'reference', 'surahNumber', 'ayahNumber',
+          'surahEnglishName', 'wordIndex', 'arabicWord', 'errorCount',
+          'lastErrorType', 'lastSeenAt', 'resolved', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'key', 'reference', 'surahNumber', 'ayahNumber',
+          'surahEnglishName', 'wordIndex', 'arabicWord', 'errorCount',
+          'lastErrorType', 'lastSeenAt', 'resolved', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    // Master Gate helper verifying parent progress doc exists and belongs to the signed-in owner
+    function ownsParentUserDoc(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---- /users/{userId} (Compact Progress Summary, No PII) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwnerVerified(userId)
+        && isValidId(userId)
+        && hasExactUserProgressKeys(incoming())
+        && isValidUserProgress(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwnerVerified(userId)
+        && isValidId(userId)
+        && isValidUserProgress(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'xp', 'todayXp', 'dailyXpGoal', 'streakDays',
+          'lastPracticeDate', 'todayCount', 'todayDate', 'dailyGoal',
+          'totalReviews', 'pinnedSurahs', 'completedLessonIds',
+          'weeklyXp', 'weekKey', 'streakFreezes', 'lastFreezeDate', 'updatedAt'
+        ]);
+
+      allow delete: if isOwnerVerified(userId) && isValidId(userId);
+
+      // ---- /users/{userId}/reviews/{reviewId} ----
+      match /reviews/{reviewId} {
+        allow get: if isValidId(userId) && isValidId(reviewId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwnerVerified(userId)
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && hasExactReviewKeys(incoming())
+          && isValidReviewRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsParentUserDoc(userId);
+
+        allow update: if isOwnerVerified(userId)
+          && isValidId(userId)
+          && isValidId(reviewId)
+          && isValidReviewRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().reference == existing().reference
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'surahEnglishName', 'intervalDays', 'ease', 'repetitions',
+            'nextDueAt', 'lastReviewedAt', 'lapses', 'mastered', 'updatedAt'
+          ])
+          && ownsParentUserDoc(userId);
+
+        allow delete: if isOwnerVerified(userId) && isValidId(userId) && isValidId(reviewId);
+      }
+
+      // ---- /users/{userId}/weakWords/{wordId} ----
+      match /weakWords/{wordId} {
+        allow get: if isValidId(userId) && isValidId(wordId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwnerVerified(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && hasExactWeakWordKeys(incoming())
+          && isValidWeakWord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsParentUserDoc(userId);
+
+        allow update: if isOwnerVerified(userId)
+          && isValidId(userId)
+          && isValidId(wordId)
+          && isValidWeakWord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().key == existing().key
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'arabicWord', 'errorCount', 'lastErrorType', 'lastSeenAt', 'resolved', 'updatedAt'
+          ])
+          && ownsParentUserDoc(userId);
+
+        allow delete: if isOwnerVerified(userId) && isValidId(userId) && isValidId(wordId);
+      }
+
+      // ---- /users/{userId}/groups/{groupId} ----
+      match /groups/{groupId} {
+        allow get: if isValidId(userId) && isValidGroupCode(groupId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwnerVerified(userId)
+          && isValidId(userId)
+          && isValidGroupCode(groupId)
+          && incoming().keys().hasAll(['ownerId', 'groupId', 'groupName', 'joinedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'groupId', 'groupName', 'joinedAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().groupId == groupId
+          && incoming().groupName is string && incoming().groupName.size() >= 2 && incoming().groupName.size() <= 60
+          && incoming().joinedAt == request.time
+          && ownsParentUserDoc(userId)
+          && exists(/databases/$(database)/documents/groups/$(groupId));
+
+        allow update: if false;
+        allow delete: if isOwnerVerified(userId) && isValidId(userId) && isValidGroupCode(groupId);
+      }
+    }
+
+    // ---- Group Validation Primitives ----
+    function isValidGroupCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function hasExactGroupKeys(data) {
+      return data.keys().hasAll(['groupId', 'name', 'creatorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['groupId', 'name', 'creatorId', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidGroup(data, groupId) {
+      return data.groupId == groupId
+        && isValidGroupCode(data.groupId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128
+        && data.creatorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactGroupMemberKeys(data) {
+      return data.keys().hasAll([
+          'ownerId', 'groupId', 'displayName', 'xp', 'streakDays',
+          'todayXp', 'versesPracticed', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'groupId', 'displayName', 'xp', 'streakDays',
+          'todayXp', 'weeklyXp', 'weekKey', 'versesPracticed', 'joinedAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidGroupMember(data, groupId, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.groupId == groupId
+        && isValidGroupCode(data.groupId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 50000
+        && data.todayXp is int && data.todayXp >= 0 && data.todayXp <= 100000
+        && (!('weeklyXp' in data) || (data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 1000000))
+        && (!('weekKey' in data) || isWeekKey(data.weekKey))
+        && data.versesPracticed is int && data.versesPracticed >= 0 && data.versesPracticed <= 7000
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isGroupMember(groupId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    // ---- /groups/{groupId} (Family & Study Circles, keyed by 6-char invite code) ----
+    match /groups/{groupId} {
+      allow get: if isSignedIn() && isValidGroupCode(groupId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidGroupCode(groupId)
+        && hasExactGroupKeys(incoming())
+        && isValidGroup(incoming(), groupId)
+        && incoming().creatorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidGroupCode(groupId) && existing().creatorId == request.auth.uid;
+
+      // ---- /groups/{groupId}/members/{userId} ----
+      match /members/{userId} {
+        allow get: if isValidGroupCode(groupId)
+          && isValidId(userId)
+          && (isOwner(userId) || isGroupMember(groupId));
+
+        allow list: if isSignedIn()
+          && resource.data.groupId == groupId
+          && isGroupMember(groupId);
+
+        allow create: if isOwnerVerified(userId)
+          && isValidGroupCode(groupId)
+          && isValidId(userId)
+          && hasExactGroupMemberKeys(incoming())
+          && isValidGroupMember(incoming(), groupId, userId)
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/groups/$(groupId));
+
+        allow update: if isOwnerVerified(userId)
+          && isValidGroupCode(groupId)
+          && isValidId(userId)
+          && isValidGroupMember(incoming(), groupId, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().groupId == existing().groupId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'xp', 'streakDays', 'todayXp', 'weeklyXp', 'weekKey', 'versesPracticed', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/groups/$(groupId));
+
+        allow delete: if isOwnerVerified(userId) && isValidGroupCode(groupId) && isValidId(userId);
+      }
+    }
+  }
+}

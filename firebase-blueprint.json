@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Compact per-user memorization progress, streak, XP, daily goals, and pinned chapter IDs. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total accumulated XP (>= 0)."
+        },
+        "todayXp": {
+          "type": "integer",
+          "description": "XP earned on todayDate (>= 0)."
+        },
+        "dailyXpGoal": {
+          "type": "integer",
+          "description": "Daily XP target (10..500)."
+        },
+        "weeklyXp": {
+          "type": "integer",
+          "description": "XP earned in the current weekKey (>= 0)."
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 8,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$",
+          "description": "Local Monday-start ISO week key YYYY-Www."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive practice days (>= 0)."
+        },
+        "streakFreezes": {
+          "type": "integer",
+          "description": "Saved streak rest days (0..2)."
+        },
+        "lastFreezeDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "description": "ISO local date YYYY-MM-DD when a freeze was last used, or empty string."
+        },
+        "lastPracticeDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "description": "ISO local date YYYY-MM-DD or empty string."
+        },
+        "todayCount": {
+          "type": "integer",
+          "description": "Verses practiced today (>= 0)."
+        },
+        "todayDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Current local date YYYY-MM-DD."
+        },
+        "dailyGoal": {
+          "type": "integer",
+          "description": "Daily verse goal (1..100)."
+        },
+        "totalReviews": {
+          "type": "integer",
+          "description": "Lifetime review count (>= 0)."
+        },
+        "pinnedSurahs": {
+          "type": "array",
+          "description": "Up to 114 pinned chapter numbers."
+        },
+        "completedLessonIds": {
+          "type": "array",
+          "description": "Up to 60 completed lesson ID strings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest sync."
+        }
+      },
+      "required": [
+        "ownerId",
+        "xp",
+        "todayXp",
+        "dailyXpGoal",
+        "streakDays",
+        "lastPracticeDate",
+        "todayCount",
+        "todayDate",
+        "dailyGoal",
+        "totalReviews",
+        "pinnedSurahs",
+        "completedLessonIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReviewRecord": {
+      "title": "ReviewRecord",
+      "description": "Spaced-repetition scheduling state for a single Qur'an verse.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 12,
+          "pattern": "^[0-9]{1,3}:[0-9]{1,3}$"
+        },
+        "surahNumber": { "type": "integer" },
+        "numberInSurah": { "type": "integer" },
+        "surahEnglishName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "intervalDays": { "type": "number" },
+        "ease": { "type": "number" },
+        "repetitions": { "type": "integer" },
+        "nextDueAt": { "type": "number" },
+        "lastReviewedAt": { "type": "number" },
+        "lapses": { "type": "integer" },
+        "mastered": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "reference",
+        "surahNumber",
+        "numberInSurah",
+        "surahEnglishName",
+        "intervalDays",
+        "ease",
+        "repetitions",
+        "nextDueAt",
+        "lastReviewedAt",
+        "lapses",
+        "mastered",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeakWordRecord": {
+      "title": "WeakWordRecord",
+      "description": "Word peeked during practice or flagged by voice check for focused review drills.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 20,
+          "pattern": "^[0-9]{1,3}:[0-9]{1,3}:[0-9]{1,3}$"
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 12,
+          "pattern": "^[0-9]{1,3}:[0-9]{1,3}$"
+        },
+        "surahNumber": { "type": "integer" },
+        "ayahNumber": { "type": "integer" },
+        "surahEnglishName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "wordIndex": { "type": "integer" },
+        "arabicWord": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "errorCount": { "type": "integer" },
+        "lastErrorType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lastSeenAt": { "type": "number" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "key",
+        "reference",
+        "surahNumber",
+        "ayahNumber",
+        "surahEnglishName",
+        "wordIndex",
+        "arabicWord",
+        "errorCount",
+        "lastErrorType",
+        "lastSeenAt",
+        "resolved",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyGroup": {
+      "title": "StudyGroup",
+      "description": "Family or study circle metadata keyed by its 6-character uppercase invite code.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "creatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "name", "creatorId", "createdAt", "updatedAt"]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Shared progress summary for a member of a family or study group (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "xp": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "todayXp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "weekKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 8,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$"
+        },
+        "versesPracticed": { "type": "integer" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "groupId",
+        "displayName",
+        "xp",
+        "streakDays",
+        "todayXp",
+        "versesPracticed",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "UserGroupLink": {
+      "title": "UserGroupLink",
+      "description": "Tracks which study groups a user has joined for instant cross-device lookup.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "groupId", "groupName", "joinedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Owner-only progress summary document (no PII)."
+    },
+    "/users/{userId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ReviewRecord" },
+      "description": "Owner-only subcollection of spaced-repetition verse reviews."
+    },
+    "/users/{userId}/weakWords/{wordId}": {
+      "schema": { "$ref": "#/entities/WeakWordRecord" },
+      "description": "Owner-only subcollection of tricky words flagged during practice or voice check."
+    },
+    "/users/{userId}/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/UserGroupLink" },
+      "description": "Owner-only list of joined family/study groups."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/StudyGroup" },
+      "description": "Family or study group keyed by 6-char uppercase invite code."
+    },
+    "/groups/{groupId}/members/{userId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Member progress board visible only to members of the same group."
+    }
+  }
+}

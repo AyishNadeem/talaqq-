@@ -1,0 +1,6 @@
+{
+  "name": "Mīzān — Open Quranic Translation Consensus & Chronology Atlas",
+  "description": "An open-source research instrument that compares classical and modern Quranic translations in real time to measure lexical consensus, maps all 114 surahs across Muṣḥaf and revelation chronologies, and cross-references verified Hadith collections via public APIs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
