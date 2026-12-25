@@ -1,4 +1,4 @@
-export type AppTab = 'path' | 'mushaf' | 'drills' | 'tajweed' | 'library' | 'groups' | 'review';
+export type AppTab = 'path' | 'mushaf' | 'drills' | 'tajweed' | 'library' | 'review';
 
 export type RecallMode = 'read' | 'hints' | 'hidden' | 'blank';
 
