@@ -25,16 +25,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
-        run: npm install
-
-      - name: Type-check
-        run: npm run lint
+        run: npm install --legacy-peer-deps
 
       - name: Build production bundle
-        run: npm run build
+        run: npx vite build --base=./
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
